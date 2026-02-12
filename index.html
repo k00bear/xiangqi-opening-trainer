@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xiangqi Opening Trainer</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .app-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+            max-width: 1200px;
+            width: 100%;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+        
+        .main-content {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+        }
+        
+        .board-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .board-wrapper {
+            background: #f0d9b5;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .board {
+            cursor: default;
+        }
+        
+        .sidebar {
+            width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .card h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-red {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-black {
+            background: #333;
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .status-display {
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: 500;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .status-info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .status-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .move-list {
+            max-height: 400px;
+            overflow-y: auto;
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        .move-item {
+            padding: 8px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .move-item.current {
+            background: #fff3cd;
+            font-weight: 600;
+        }
+        
+        .move-item.completed {
+            background: #d4edda;
+        }
+        
+        .move-number {
+            font-weight: 600;
+            color: #666;
+        }
+        
+        .color-selection {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        
+        .piece {
+            cursor: grab;
+        }
+        
+        .piece:active {
+            cursor: grabbing;
+        }
+        
+        .highlight-move {
+            animation: pulse 0.5s ease-in-out;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        
+        // Chinese number mapping
+        const CHINESE_NUMS = {
+            '一': 1, '二': 2, '三': 3, '四': 4, '五': 5,
+            '六': 6, '七': 7, '八': 8, '九': 9,
+            '1': 1, '2': 2, '3': 3, '4': 4, '5': 5,
+            '6': 6, '7': 7, '8': 8, '9': 9
+        };
+        
+        const NUM_TO_CHINESE = {
+            1: '一', 2: '二', 3: '三', 4: '四', 5: '五',
+            6: '六', 7: '七', 8: '八', 9: '九'
+        };
+        
+        // Piece types in Chinese
+        const PIECE_NAMES = {
+            red: {
+                'K': '帅', 'A': '仕', 'E': '相', 'H': '马', 
+                'R': '车', 'C': '炮', 'P': '兵'
+            },
+            black: {
+                'K': '将', 'A': '士', 'E': '象', 'H': '马',
+                'R': '车', 'C': '炮', 'P': '卒'
+            }
+        };
+        
+        // Initial board setup
+        const INITIAL_BOARD = [
+            ['bR', 'bH', 'bE', 'bA', 'bK', 'bA', 'bE', 'bH', 'bR'],
+            [null, null, null, null, null, null, null, null, null],
+            [null, 'bC', null, null, null, null, null, 'bC', null],
+            ['bP', null, 'bP', null, 'bP', null, 'bP', null, 'bP'],
+            [null, null, null, null, null, null, null, null, null],
+            [null, null, null, null, null, null, null, null, null],
+            ['rP', null, 'rP', null, 'rP', null, 'rP', null, 'rP'],
+            [null, 'rC', null, null, null, null, null, 'rC', null],
+            [null, null, null, null, null, null, null, null, null],
+            ['rR', 'rH', 'rE', 'rA', 'rK', 'rA', 'rE', 'rH', 'rR']
+        ];
+        
+        // Opening sequence
+        const OPENING_SEQUENCE = "1. 炮二平五 马8进7 2.马二进三 卒7进1 3.车一平二 车9平8 4.车二进六 马2进3 5.兵七进一 炮2进4 6.兵五进一 象3进5 7.马八进七 士4进5 8.兵九进一 炮2平3 9.车二平三 炮8进6 10.车三进一 炮8平7 11.马三退五 车1平4 12.车九进三 炮3平9 13.兵三进一 炮9进3 14.炮五平二 炮9退4";
+        
+        function parseOpeningSequence(sequence) {
+            const moves = [];
+            const moveRegex = /(\d+)\.\s*([^\s]+)\s+([^\s]+)/g;
+            let match;
+            
+            while ((match = moveRegex.exec(sequence)) !== null) {
+                moves.push({ color: 'red', notation: match[2] });
+                moves.push({ color: 'black', notation: match[3] });
+            }
+            
+            return moves;
+        }
+        
+        function XiangqiBoard({ board, onMove, lastMove, draggingEnabled }) {
+            const [dragging, setDragging] = useState(null);
+            const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+            const svgRef = useRef(null);
+            
+            const CELL_SIZE = 50;
+            const MARGIN = 25;
+            const BOARD_WIDTH = 8 * CELL_SIZE;
+            const BOARD_HEIGHT = 9 * CELL_SIZE;
+            const PIECE_RADIUS = 20;
+            
+            const getPieceDisplay = (piece) => {
+                if (!piece) return null;
+                const color = piece[0] === 'r' ? 'red' : 'black';
+                const type = piece[1];
+                return PIECE_NAMES[color][type];
+            };
+            
+            const handleMouseDown = (e, row, col) => {
+                if (!draggingEnabled) return;
+                
+                const piece = board[row][col];
+                if (!piece) return;
+                
+                const svg = svgRef.current;
+                const rect = svg.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const pieceX = MARGIN + col * CELL_SIZE;
+                const pieceY = MARGIN + row * CELL_SIZE;
+                
+                setDragging({ row, col, piece });
+                setDragOffset({ x: x - pieceX, y: y - pieceY });
+            };
+            
+            const handleMouseMove = (e) => {
+                if (!dragging) return;
+                e.preventDefault();
+            };
+            
+            const handleMouseUp = (e) => {
+                if (!dragging) return;
+                
+                const svg = svgRef.current;
+                const rect = svg.getBoundingClientRect();
+                const x = e.clientX - rect.left - MARGIN;
+                const y = e.clientY - rect.top - MARGIN;
+                
+                const col = Math.round(x / CELL_SIZE);
+                const row = Math.round(y / CELL_SIZE);
+                
+                if (row >= 0 && row < 10 && col >= 0 && col < 9) {
+                    onMove(dragging.row, dragging.col, row, col);
+                }
+                
+                setDragging(null);
+            };
+            
+            const renderPiece = (piece, row, col) => {
+                const x = MARGIN + col * CELL_SIZE;
+                const y = MARGIN + row * CELL_SIZE;
+                const isRed = piece[0] === 'r';
+                const display = getPieceDisplay(piece);
+                
+                const isLastMove = lastMove && 
+                    ((lastMove.from.row === row && lastMove.from.col === col) ||
+                     (lastMove.to.row === row && lastMove.to.col === col));
+                
+                return (
+                    <g key={`${row}-${col}`} className="piece">
+                        {isLastMove && (
+                            <circle
+                                cx={x}
+                                cy={y}
+                                r={PIECE_RADIUS + 3}
+                                fill="yellow"
+                                opacity="0.5"
+                                className="highlight-move"
+                            />
+                        )}
+                        <circle
+                            cx={x}
+                            cy={y}
+                            r={PIECE_RADIUS}
+                            fill={isRed ? '#ff4444' : '#333'}
+                            stroke={isRed ? '#cc0000' : '#000'}
+                            strokeWidth="2"
+                            onMouseDown={(e) => handleMouseDown(e, row, col)}
+                            style={{ cursor: draggingEnabled ? 'grab' : 'default' }}
+                        />
+                        <text
+                            x={x}
+                            y={y}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill="white"
+                            fontSize="18"
+                            fontWeight="bold"
+                            pointerEvents="none"
+                        >
+                            {display}
+                        </text>
+                    </g>
+                );
+            };
+            
+            return (
+                <svg
+                    ref={svgRef}
+                    width={BOARD_WIDTH + 2 * MARGIN}
+                    height={BOARD_HEIGHT + 2 * MARGIN}
+                    className="board"
+                    onMouseMove={handleMouseMove}
+                    onMouseUp={handleMouseUp}
+                    onMouseLeave={() => setDragging(null)}
+                >
+                    {/* Board background */}
+                    <rect
+                        x={MARGIN}
+                        y={MARGIN}
+                        width={BOARD_WIDTH}
+                        height={BOARD_HEIGHT}
+                        fill="#f0d9b5"
+                        stroke="#333"
+                        strokeWidth="2"
+                    />
+                    
+                    {/* Vertical lines - split at river for middle files */}
+                    {[...Array(9)].map((_, i) => {
+                        // Edge files (0 and 8) go all the way through
+                        if (i === 0 || i === 8) {
+                            return (
+                                <line
+                                    key={`v${i}`}
+                                    x1={MARGIN + i * CELL_SIZE}
+                                    y1={MARGIN}
+                                    x2={MARGIN + i * CELL_SIZE}
+                                    y2={MARGIN + BOARD_HEIGHT}
+                                    stroke="#333"
+                                    strokeWidth="1"
+                                />
+                            );
+                        }
+                        // Middle files stop at river
+                        return (
+                            <g key={`v${i}`}>
+                                <line
+                                    x1={MARGIN + i * CELL_SIZE}
+                                    y1={MARGIN}
+                                    x2={MARGIN + i * CELL_SIZE}
+                                    y2={MARGIN + 4 * CELL_SIZE}
+                                    stroke="#333"
+                                    strokeWidth="1"
+                                />
+                                <line
+                                    x1={MARGIN + i * CELL_SIZE}
+                                    y1={MARGIN + 5 * CELL_SIZE}
+                                    x2={MARGIN + i * CELL_SIZE}
+                                    y2={MARGIN + BOARD_HEIGHT}
+                                    stroke="#333"
+                                    strokeWidth="1"
+                                />
+                            </g>
+                        );
+                    })}
+                    
+                    {/* Horizontal lines */}
+                    {[...Array(10)].map((_, i) => (
+                        <line
+                            key={`h${i}`}
+                            x1={MARGIN}
+                            y1={MARGIN + i * CELL_SIZE}
+                            x2={MARGIN + BOARD_WIDTH}
+                            y2={MARGIN + i * CELL_SIZE}
+                            stroke="#333"
+                            strokeWidth="1"
+                        />
+                    ))}
+                    
+                    {/* River text */}
+                    <text
+                        x={MARGIN + BOARD_WIDTH / 2}
+                        y={MARGIN + 4.5 * CELL_SIZE}
+                        textAnchor="middle"
+                        fontSize="16"
+                        fill="#666"
+                        fontStyle="italic"
+                    >
+                        楚河 汉界
+                    </text>
+                    
+                    {/* Palace diagonals - Top (Black) */}
+                    <line x1={MARGIN + 3 * CELL_SIZE} y1={MARGIN} x2={MARGIN + 5 * CELL_SIZE} y2={MARGIN + 2 * CELL_SIZE} stroke="#333" strokeWidth="1" />
+                    <line x1={MARGIN + 5 * CELL_SIZE} y1={MARGIN} x2={MARGIN + 3 * CELL_SIZE} y2={MARGIN + 2 * CELL_SIZE} stroke="#333" strokeWidth="1" />
+                    
+                    {/* Palace diagonals - Bottom (Red) */}
+                    <line x1={MARGIN + 3 * CELL_SIZE} y1={MARGIN + 7 * CELL_SIZE} x2={MARGIN + 5 * CELL_SIZE} y2={MARGIN + 9 * CELL_SIZE} stroke="#333" strokeWidth="1" />
+                    <line x1={MARGIN + 5 * CELL_SIZE} y1={MARGIN + 7 * CELL_SIZE} x2={MARGIN + 3 * CELL_SIZE} y2={MARGIN + 9 * CELL_SIZE} stroke="#333" strokeWidth="1" />
+                    
+                    {/* Pieces */}
+                    {board.map((row, rowIdx) =>
+                        row.map((piece, colIdx) =>
+                            piece && (!dragging || dragging.row !== rowIdx || dragging.col !== colIdx)
+                                ? renderPiece(piece, rowIdx, colIdx)
+                                : null
+                        )
+                    )}
+                    
+                    {/* Dragging piece */}
+                    {dragging && (
+                        <g>
+                            <circle
+                                cx={0}
+                                cy={0}
+                                r={PIECE_RADIUS}
+                                fill={dragging.piece[0] === 'r' ? '#ff4444' : '#333'}
+                                stroke={dragging.piece[0] === 'r' ? '#cc0000' : '#000'}
+                                strokeWidth="2"
+                                opacity="0.7"
+                                style={{ pointerEvents: 'none' }}
+                            />
+                            <text
+                                x={0}
+                                y={0}
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                fill="white"
+                                fontSize="18"
+                                fontWeight="bold"
+                                opacity="0.7"
+                                style={{ pointerEvents: 'none' }}
+                            >
+                                {getPieceDisplay(dragging.piece)}
+                            </text>
+                        </g>
+                    )}
+                </svg>
+            );
+        }
+        
+        function App() {
+            const [gameState, setGameState] = useState('setup'); // setup, playing, completed
+            const [playerColor, setPlayerColor] = useState(null);
+            const [board, setBoard] = useState(INITIAL_BOARD.map(row => [...row]));
+            const [currentMoveIndex, setCurrentMoveIndex] = useState(0);
+            const [wrongAttempts, setWrongAttempts] = useState(0);
+            const [statusMessage, setStatusMessage] = useState('');
+            const [statusType, setStatusType] = useState('info');
+            const [showMoves, setShowMoves] = useState(false);
+            const [lastMove, setLastMove] = useState(null);
+            const [moves, setMoves] = useState([]);
+            
+            useEffect(() => {
+                const parsedMoves = parseOpeningSequence(OPENING_SEQUENCE);
+                setMoves(parsedMoves);
+            }, []);
+            
+            const startGame = (color) => {
+                setPlayerColor(color);
+                setGameState('playing');
+                setBoard(INITIAL_BOARD.map(row => [...row]));
+                setCurrentMoveIndex(0);
+                setWrongAttempts(0);
+                setLastMove(null);
+                
+                if (color === 'black') {
+                    // Computer makes first move (Red move at index 0)
+                    setStatusMessage('Computer is making the first move...');
+                    setStatusType('info');
+                    setTimeout(() => makeComputerMove(null, 0), 500);
+                } else {
+                    // User plays red, so user starts
+                    setStatusMessage(`You are playing as RED. Make your move!`);
+                    setStatusType('info');
+                }
+            };
+            
+            const resetGame = () => {
+                setGameState('setup');
+                setPlayerColor(null);
+                setBoard(INITIAL_BOARD.map(row => [...row]));
+                setCurrentMoveIndex(0);
+                setWrongAttempts(0);
+                setStatusMessage('');
+                setLastMove(null);
+            };
+            
+            const parseNotation = (notation, color, currentBoard) => {
+                // Parse Xiangqi notation like "炮二平五" or "马8进7"
+                const pieceChar = notation[0];
+                const startFile = CHINESE_NUMS[notation[1]];
+                const action = notation[2];
+                const destination = CHINESE_NUMS[notation[3]];
+                
+                if (!startFile || !destination) {
+                    console.error('Failed to parse notation:', notation);
+                    return null;
+                }
+                
+                // Find piece type
+                let pieceType = null;
+                const pieceMap = PIECE_NAMES[color];
+                for (const [type, char] of Object.entries(pieceMap)) {
+                    if (char === pieceChar) {
+                        pieceType = type;
+                        break;
+                    }
+                }
+                
+                if (!pieceType) {
+                    console.error('Unknown piece:', pieceChar);
+                    return null;
+                }
+                
+                const pieceCode = color[0] + pieceType;
+                
+                // Convert file number to column (files are numbered from player's right)
+                // For red (bottom): file 1 = col 8, file 9 = col 0
+                // For black (top): file 1 = col 0, file 9 = col 8
+                const startCol = color === 'red' ? 9 - startFile : startFile - 1;
+                
+                // Find the piece on the board - search from the appropriate end
+                let fromRow = -1;
+                if (color === 'red') {
+                    // Search from bottom up for red
+                    for (let row = 9; row >= 0; row--) {
+                        if (currentBoard[row][startCol] === pieceCode) {
+                            fromRow = row;
+                            break;
+                        }
+                    }
+                } else {
+                    // Search from top down for black
+                    for (let row = 0; row < 10; row++) {
+                        if (currentBoard[row][startCol] === pieceCode) {
+                            fromRow = row;
+                            break;
+                        }
+                    }
+                }
+                
+                if (fromRow === -1) {
+                    console.error('Piece not found:', pieceCode, 'at column', startCol);
+                    return null;
+                }
+                
+                let toRow = fromRow;
+                let toCol = startCol;
+                
+                if (action === '平') { 
+                    // Horizontal move - destination is target file for ALL pieces
+                    toCol = color === 'red' ? 9 - destination : destination - 1;
+                } else if (action === '进') { 
+                    // Forward move
+                    // For Horse (H), Elephant (E), Advisor (A): destination is target file
+                    // For other pieces: destination is number of steps
+                    if (pieceType === 'H' || pieceType === 'E' || pieceType === 'A') {
+                        // Destination is the target file
+                        toCol = color === 'red' ? 9 - destination : destination - 1;
+                        
+                        // Calculate row based on piece movement pattern
+                        const colDiff = Math.abs(toCol - startCol);
+                        
+                        if (pieceType === 'H') {
+                            // Horse moves in L-shape
+                            if (colDiff === 2) {
+                                toRow = color === 'red' ? fromRow - 1 : fromRow + 1;
+                            } else if (colDiff === 1) {
+                                toRow = color === 'red' ? fromRow - 2 : fromRow + 2;
+                            }
+                        } else if (pieceType === 'E') {
+                            // Elephant moves 2 diagonal
+                            toRow = color === 'red' ? fromRow - 2 : fromRow + 2;
+                        } else if (pieceType === 'A') {
+                            // Advisor moves 1 diagonal
+                            toRow = color === 'red' ? fromRow - 1 : fromRow + 1;
+                        }
+                    } else {
+                        // For Rook, Cannon, Pawn, King: destination is number of steps
+                        const steps = destination;
+                        toRow = color === 'red' ? fromRow - steps : fromRow + steps;
+                    }
+                } else if (action === '退') { 
+                    // Backward move
+                    // Same logic as forward but in opposite direction
+                    if (pieceType === 'H' || pieceType === 'E' || pieceType === 'A') {
+                        // Destination is the target file
+                        toCol = color === 'red' ? 9 - destination : destination - 1;
+                        
+                        const colDiff = Math.abs(toCol - startCol);
+                        
+                        if (pieceType === 'H') {
+                            // Horse moves in L-shape (backward)
+                            if (colDiff === 2) {
+                                toRow = color === 'red' ? fromRow + 1 : fromRow - 1;
+                            } else if (colDiff === 1) {
+                                toRow = color === 'red' ? fromRow + 2 : fromRow - 2;
+                            }
+                        } else if (pieceType === 'E') {
+                            // Elephant moves 2 diagonal (backward)
+                            toRow = color === 'red' ? fromRow + 2 : fromRow - 2;
+                        } else if (pieceType === 'A') {
+                            // Advisor moves 1 diagonal (backward)
+                            toRow = color === 'red' ? fromRow + 1 : fromRow - 1;
+                        }
+                    } else {
+                        // For other pieces: destination is number of steps backward
+                        const steps = destination;
+                        toRow = color === 'red' ? fromRow + steps : fromRow - steps;
+                    }
+                }
+                
+                return { fromRow, fromCol: startCol, toRow, toCol };
+            };
+            
+            const makeComputerMove = (currentBoard = null, moveIndex = null) => {
+                const boardToUse = currentBoard || board;
+                const indexToUse = moveIndex !== null ? moveIndex : currentMoveIndex;
+                
+                if (indexToUse >= moves.length) {
+                    setGameState('completed');
+                    setStatusMessage('🎉 Congratulations! You completed the opening!');
+                    setStatusType('success');
+                    return;
+                }
+                
+                const move = moves[indexToUse];
+                const computerColor = playerColor === 'red' ? 'black' : 'red';
+                
+                // Check if this move belongs to the computer
+                if (move.color !== computerColor) {
+                    // It's the player's turn now
+                    setStatusMessage(`Your turn! (Move ${indexToUse + 1})`);
+                    setStatusType('info');
+                    return;
+                }
+                
+                const parsedMove = parseNotation(move.notation, move.color, boardToUse);
+                
+                if (parsedMove) {
+                    const newBoard = boardToUse.map(row => [...row]);
+                    const piece = newBoard[parsedMove.fromRow][parsedMove.fromCol];
+                    
+                    if (!piece) {
+                        console.error('No piece found at', parsedMove.fromRow, parsedMove.fromCol);
+                        console.error('Expected move:', move.notation, 'color:', move.color);
+                        return;
+                    }
+                    
+                    newBoard[parsedMove.toRow][parsedMove.toCol] = piece;
+                    newBoard[parsedMove.fromRow][parsedMove.fromCol] = null;
+                    
+                    setBoard(newBoard);
+                    setLastMove({
+                        from: { row: parsedMove.fromRow, col: parsedMove.fromCol },
+                        to: { row: parsedMove.toRow, col: parsedMove.toCol }
+                    });
+                    
+                    const nextMoveIndex = indexToUse + 1;
+                    setCurrentMoveIndex(nextMoveIndex);
+                    
+                    // Check if game is complete
+                    if (nextMoveIndex >= moves.length) {
+                        setGameState('completed');
+                        setStatusMessage('🎉 Congratulations! You completed the opening!');
+                        setStatusType('success');
+                        return;
+                    }
+                    
+                    // Check if next move is also computer's move
+                    const nextMove = moves[nextMoveIndex];
+                    if (nextMove && nextMove.color === computerColor) {
+                        // Computer continues
+                        setTimeout(() => makeComputerMove(newBoard, nextMoveIndex), 800);
+                    } else {
+                        // Player's turn
+                        setStatusMessage(`Computer played: ${move.notation}. Your turn!`);
+                        setStatusType('info');
+                    }
+                } else {
+                    console.error('Failed to parse move:', move.notation);
+                }
+            };
+            
+            const handlePlayerMove = (fromRow, fromCol, toRow, toCol) => {
+                if (gameState !== 'playing') return;
+                
+                const piece = board[fromRow][fromCol];
+                if (!piece) return;
+                
+                const pieceColor = piece[0] === 'r' ? 'red' : 'black';
+                if (pieceColor !== playerColor) {
+                    setStatusMessage('❌ You can only move your own pieces!');
+                    setStatusType('error');
+                    return;
+                }
+                
+                // Check if it's the correct move
+                const expectedMove = moves[currentMoveIndex];
+                if (!expectedMove) return;
+                
+                // Verify this is the player's turn
+                if (expectedMove.color !== playerColor) {
+                    setStatusMessage('❌ Wait for the computer to finish its moves!');
+                    setStatusType('error');
+                    return;
+                }
+                
+                const parsedExpected = parseNotation(expectedMove.notation, expectedMove.color, board);
+                
+                if (!parsedExpected) {
+                    console.error('Failed to parse expected move:', expectedMove.notation);
+                    return;
+                }
+                
+                const isCorrectMove = 
+                    parsedExpected.fromRow === fromRow &&
+                    parsedExpected.fromCol === fromCol &&
+                    parsedExpected.toRow === toRow &&
+                    parsedExpected.toCol === toCol;
+                
+                if (isCorrectMove) {
+                    // Correct move!
+                    const newBoard = board.map(row => [...row]);
+                    newBoard[toRow][toCol] = piece;
+                    newBoard[fromRow][fromCol] = null;
+                    
+                    setBoard(newBoard);
+                    setLastMove({
+                        from: { row: fromRow, col: fromCol },
+                        to: { row: toRow, col: toCol }
+                    });
+                    
+                    const nextMoveIndex = currentMoveIndex + 1;
+                    setCurrentMoveIndex(nextMoveIndex);
+                    setWrongAttempts(0);
+                    setStatusMessage('✅ Correct move!');
+                    setStatusType('success');
+                    
+                    // Check if opening is complete
+                    if (nextMoveIndex >= moves.length) {
+                        setGameState('completed');
+                        setStatusMessage('🎉 Congratulations! You completed the opening!');
+                        setStatusType('success');
+                        return;
+                    }
+                    
+                    // Check whose turn is next
+                    const nextMove = moves[nextMoveIndex];
+                    if (nextMove && nextMove.color === playerColor) {
+                        // Player continues
+                        setStatusMessage('✅ Correct! Make your next move.');
+                        setStatusType('success');
+                    } else {
+                        // Computer's turn - trigger computer moves with the next index
+                        setTimeout(() => makeComputerMove(newBoard, nextMoveIndex), 1000);
+                    }
+                } else {
+                    // Wrong move
+                    const newWrongAttempts = wrongAttempts + 1;
+                    setWrongAttempts(newWrongAttempts);
+                    
+                    if (newWrongAttempts >= 2) {
+                        setStatusMessage(`❌ Wrong move! The correct move is: ${expectedMove.notation}`);
+                        setStatusType('error');
+                        setWrongAttempts(0);
+                    } else {
+                        setStatusMessage(`❌ Wrong move! Try again. (Attempt ${newWrongAttempts}/2)`);
+                        setStatusType('warning');
+                    }
+                }
+            };
+            
+            const progress = moves.length > 0 ? (currentMoveIndex / moves.length) * 100 : 0;
+            
+            return (
+                <div className="app-container">
+                    <div className="header">
+                        <h1>象棋 Xiangqi Opening Trainer</h1>
+                        <p>Master Chinese Chess openings through practice</p>
+                    </div>
+                    
+                    <div className="main-content">
+                        <div className="board-container">
+                            <div className="board-wrapper">
+                                <XiangqiBoard
+                                    board={board}
+                                    onMove={handlePlayerMove}
+                                    lastMove={lastMove}
+                                    draggingEnabled={gameState === 'playing'}
+                                />
+                            </div>
+                        </div>
+                        
+                        <div className="sidebar">
+                            {gameState === 'setup' && (
+                                <div className="card">
+                                    <h3>Choose Your Color</h3>
+                                    <p style={{ marginBottom: '15px', color: '#666' }}>
+                                        Select which side you want to play
+                                    </p>
+                                    <div className="color-selection">
+                                        <button className="btn-red" onClick={() => startGame('red')}>
+                                            Play as Red
+                                        </button>
+                                        <button className="btn-black" onClick={() => startGame('black')}>
+                                            Play as Black
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {gameState !== 'setup' && (
+                                <>
+                                    <div className="card">
+                                        <div className="progress-bar">
+                                            <div className="progress-fill" style={{ width: `${progress}%` }}></div>
+                                        </div>
+                                        
+                                        {statusMessage && (
+                                            <div className={`status-display status-${statusType}`}>
+                                                {statusMessage}
+                                            </div>
+                                        )}
+                                        
+                                        <div style={{ marginBottom: '15px', color: '#666' }}>
+                                            <strong>Playing as:</strong> {playerColor?.toUpperCase()}<br />
+                                            <strong>Move:</strong> {currentMoveIndex + 1} / {moves.length}
+                                        </div>
+                                        
+                                        <div className="button-group">
+                                            <button className="btn-secondary" onClick={resetGame}>
+                                                New Game
+                                            </button>
+                                            <button 
+                                                className="btn-primary" 
+                                                onClick={() => setShowMoves(!showMoves)}
+                                            >
+                                                {showMoves ? 'Hide' : 'Show'} Moves
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    {showMoves && (
+                                        <div className="card">
+                                            <h3>Opening Sequence</h3>
+                                            <div className="move-list">
+                                                {moves.map((move, idx) => {
+                                                    const moveNum = Math.floor(idx / 2) + 1;
+                                                    const isRed = idx % 2 === 0;
+                                                    const isCurrent = idx === currentMoveIndex;
+                                                    const isCompleted = idx < currentMoveIndex;
+                                                    
+                                                    return (
+                                                        <div 
+                                                            key={idx}
+                                                            className={`move-item ${isCurrent ? 'current' : ''} ${isCompleted ? 'completed' : ''}`}
+                                                        >
+                                                            <span className="move-number">
+                                                                {isRed ? `${moveNum}.` : ''}
+                                                            </span>
+                                                            <span style={{ color: move.color === 'red' ? '#dc3545' : '#333' }}>
+                                                                {move.notation}
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+        
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
