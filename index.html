@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Xiangqi Opening Trainer</title>
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -237,6 +237,87 @@
             background: linear-gradient(90deg, #667eea, #764ba2);
             transition: width 0.3s;
         }
+        
+        /* Mobile Responsive Styles */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .app-container {
+                padding: 15px;
+            }
+            
+            .header h1 {
+                font-size: 1.8em;
+            }
+            
+            .header p {
+                font-size: 0.9em;
+            }
+            
+            .main-content {
+                flex-direction: column;
+                gap: 20px;
+            }
+            
+            .board-wrapper {
+                padding: 15px;
+                width: 100%;
+                overflow-x: auto;
+            }
+            
+            .sidebar {
+                width: 100%;
+            }
+            
+            .card {
+                padding: 15px;
+            }
+            
+            button {
+                padding: 10px 16px;
+                font-size: 0.9em;
+            }
+            
+            .move-list {
+                max-height: 250px;
+            }
+            
+            .color-selection {
+                flex-direction: column;
+            }
+            
+            .color-selection button {
+                width: 100%;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+            
+            .button-group button {
+                width: 100%;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 1.5em;
+            }
+            
+            .board-wrapper {
+                padding: 10px;
+            }
+            
+            .card {
+                padding: 12px;
+            }
+            
+            .card h3 {
+                font-size: 1em;
+            }
+        }
     </style>
 </head>
 <body>
@@ -303,13 +384,31 @@
         function XiangqiBoard({ board, onMove, lastMove, draggingEnabled }) {
             const [dragging, setDragging] = useState(null);
             const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+            const [boardSize, setBoardSize] = useState(50);
             const svgRef = useRef(null);
             
-            const CELL_SIZE = 50;
-            const MARGIN = 25;
+            useEffect(() => {
+                const updateBoardSize = () => {
+                    const width = window.innerWidth;
+                    if (width < 480) {
+                        setBoardSize(35); // Smaller board for very small screens
+                    } else if (width < 768) {
+                        setBoardSize(42); // Medium board for tablets
+                    } else {
+                        setBoardSize(50); // Full size for desktop
+                    }
+                };
+                
+                updateBoardSize();
+                window.addEventListener('resize', updateBoardSize);
+                return () => window.removeEventListener('resize', updateBoardSize);
+            }, []);
+            
+            const CELL_SIZE = boardSize;
+            const MARGIN = Math.max(20, boardSize * 0.5);
             const BOARD_WIDTH = 8 * CELL_SIZE;
             const BOARD_HEIGHT = 9 * CELL_SIZE;
-            const PIECE_RADIUS = 20;
+            const PIECE_RADIUS = CELL_SIZE * 0.4;
             
             const getPieceDisplay = (piece) => {
                 if (!piece) return null;
@@ -335,7 +434,31 @@
                 setDragOffset({ x: x - pieceX, y: y - pieceY });
             };
             
+            const handleTouchStart = (e, row, col) => {
+                if (!draggingEnabled) return;
+                
+                const piece = board[row][col];
+                if (!piece) return;
+                
+                e.preventDefault();
+                const touch = e.touches[0];
+                const svg = svgRef.current;
+                const rect = svg.getBoundingClientRect();
+                const x = touch.clientX - rect.left;
+                const y = touch.clientY - rect.top;
+                const pieceX = MARGIN + col * CELL_SIZE;
+                const pieceY = MARGIN + row * CELL_SIZE;
+                
+                setDragging({ row, col, piece });
+                setDragOffset({ x: x - pieceX, y: y - pieceY });
+            };
+            
             const handleMouseMove = (e) => {
+                if (!dragging) return;
+                e.preventDefault();
+            };
+            
+            const handleTouchMove = (e) => {
                 if (!dragging) return;
                 e.preventDefault();
             };
@@ -347,6 +470,26 @@
                 const rect = svg.getBoundingClientRect();
                 const x = e.clientX - rect.left - MARGIN;
                 const y = e.clientY - rect.top - MARGIN;
+                
+                const col = Math.round(x / CELL_SIZE);
+                const row = Math.round(y / CELL_SIZE);
+                
+                if (row >= 0 && row < 10 && col >= 0 && col < 9) {
+                    onMove(dragging.row, dragging.col, row, col);
+                }
+                
+                setDragging(null);
+            };
+            
+            const handleTouchEnd = (e) => {
+                if (!dragging) return;
+                
+                e.preventDefault();
+                const touch = e.changedTouches[0];
+                const svg = svgRef.current;
+                const rect = svg.getBoundingClientRect();
+                const x = touch.clientX - rect.left - MARGIN;
+                const y = touch.clientY - rect.top - MARGIN;
                 
                 const col = Math.round(x / CELL_SIZE);
                 const row = Math.round(y / CELL_SIZE);
@@ -388,6 +531,7 @@
                             stroke={isRed ? '#cc0000' : '#000'}
                             strokeWidth="2"
                             onMouseDown={(e) => handleMouseDown(e, row, col)}
+                            onTouchStart={(e) => handleTouchStart(e, row, col)}
                             style={{ cursor: draggingEnabled ? 'grab' : 'default' }}
                         />
                         <text
@@ -396,7 +540,7 @@
                             textAnchor="middle"
                             dominantBaseline="central"
                             fill="white"
-                            fontSize="18"
+                            fontSize={CELL_SIZE * 0.36}
                             fontWeight="bold"
                             pointerEvents="none"
                         >
@@ -415,6 +559,9 @@
                     onMouseMove={handleMouseMove}
                     onMouseUp={handleMouseUp}
                     onMouseLeave={() => setDragging(null)}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                    onTouchCancel={() => setDragging(null)}
                 >
                     {/* Board background */}
                     <rect
@@ -484,7 +631,7 @@
                         x={MARGIN + BOARD_WIDTH / 2}
                         y={MARGIN + 4.5 * CELL_SIZE}
                         textAnchor="middle"
-                        fontSize="16"
+                        fontSize={CELL_SIZE * 0.32}
                         fill="#666"
                         fontStyle="italic"
                     >
